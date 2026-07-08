@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Operating Layer · a working note</title>
+<style>
+  :root{
+    --paper:#f6f4ee; --ink:#17140e; --soft:#544d42; --faint:#8b8173; --rule:#e2dccd;
+    --brass:#9a6a1c; --brasssoft:#b98a34;
+    --dk:#0e1526; --dkpanel:#141f3a; --dkline:#2a3a63; --dkink:#eaf0fb; --dkmut:#9db0d8;
+    --gold:#ffd24a; --green:#4bd6a3; --red:#ff7a6b;
+    --serif:"Iowan Old Style",Georgia,"Palatino Linotype","Times New Roman",serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,"JetBrains Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--paper);color:var(--ink);
+    font:17px/1.62 var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  ::selection{background:#ecd9b0}
+  .wrap{max-width:760px;margin:0 auto;padding:0 26px 120px}
+  .mast{display:flex;justify-content:space-between;align-items:baseline;
+    padding:26px 0 18px;border-bottom:1px solid var(--rule);margin-bottom:52px}
+  .mast .nm{font:800 14px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase}
+  .mast .rt{font:600 12px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+  .kick{font:800 12px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--brass);margin-bottom:16px}
+  h1{font:400 46px/1.08 var(--serif);letter-spacing:-.01em;margin:0 0 22px}
+  h1 em{font-style:italic;color:var(--brass)}
+  h2{font:400 30px/1.16 var(--serif);letter-spacing:-.01em;margin:0 0 16px}
+  .lede{font:400 20px/1.6 var(--sans);color:var(--soft)}
+  section{margin:60px 0}
+  section p{font-size:17px;color:var(--soft);margin:0 0 14px}
+  .rule{height:1px;background:var(--rule);border:0;margin:56px 0}
+  /* the one dark instrument inset */
+  .model{background:var(--dk);border-radius:14px;padding:24px 26px;margin:26px 0;color:var(--dkink);
+    box-shadow:0 24px 60px -30px rgba(20,20,30,.55)}
+  .model .cap{font:700 11px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--dkmut);margin-bottom:18px}
+  .model .row{display:grid;grid-template-columns:1.05fr .95fr;gap:30px}
+  @media(max-width:640px){.model .row{grid-template-columns:1fr;gap:22px}}
+  .ctrl{margin:0 0 17px}
+  .ctrl label{display:flex;justify-content:space-between;font-size:12.5px;color:var(--dkmut);margin-bottom:7px}
+  .ctrl label b{color:var(--gold);font-family:var(--mono);font-size:14px}
+  input[type=range]{width:100%;accent-color:var(--gold);height:3px}
+  .cpd{font:800 56px/1 var(--mono);color:var(--gold);letter-spacing:-2px}
+  .cpd .c{color:var(--dkink);font-weight:400}
+  .cpdlbl{font-size:12px;color:var(--dkmut);margin-top:4px}
+  .track{position:relative;height:32px;background:#0a1120;border:1px solid var(--dkline);border-radius:7px;margin:18px 0 6px;overflow:hidden}
+  .fill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#3a2a10,#b98a34);opacity:.55}
+  .floorline{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--red)}
+  .floorlbl{position:absolute;top:-17px;font:700 10px/1 var(--mono);color:var(--red);transform:translateX(-50%);white-space:nowrap}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
+  .chip{font:700 12px/1 var(--mono);border:1px solid var(--dkline);border-radius:20px;padding:7px 11px;color:var(--dkmut)}
+  .chip b{color:var(--dkink)}
+  .chip.ok{border-color:var(--green);color:var(--green)}
+  .chip.no{border-color:var(--red);color:var(--red)}
+  .btn{background:transparent;border:1px solid var(--dkline);color:var(--dkmut);border-radius:7px;padding:7px 12px;font:700 11px/1 var(--sans);cursor:pointer;margin-top:14px}
+  .btn:hover{border-color:var(--brasssoft);color:var(--gold)}
+  .prov{font-size:13px;color:var(--faint);margin-top:16px;font-style:italic}
+  /* think / build / run */
+  .mv{margin:34px 0}
+  .mv .lbl{font:800 12px/1 var(--sans);letter-spacing:.15em;text-transform:uppercase;color:var(--brass);margin-bottom:9px}
+  .mv h3{font:400 24px/1.2 var(--serif);margin:0 0 10px}
+  .mv p{margin:0 0 12px}
+  .mv .stat{font:700 13px/1 var(--mono);color:var(--ink);border-top:1px solid var(--rule);padding-top:12px;display:inline-block}
+  .mv .stat span{color:var(--brass)}
+  .mv ul{margin:8px 0 14px;padding:0;list-style:none}
+  .mv li{position:relative;padding:8px 0 8px 20px;font-size:16px;color:var(--soft);line-height:1.5;border-bottom:1px solid var(--rule)}
+  .mv li:last-child{border-bottom:0}
+  .mv li:before{content:"›";position:absolute;left:2px;color:var(--brass);font-weight:800}
+  .code{background:var(--dk);color:#cdd8f4;border-radius:12px;padding:18px 20px;margin:18px 0 6px;
+    overflow-x:auto;font:12.5px/1.7 var(--mono);box-shadow:0 20px 50px -30px rgba(20,20,30,.5)}
+  .code .k{color:var(--gold)}
+  .code .s{color:#8fd6b0}
+  .code .c{color:#7a89ad;font-style:italic}
+  .codecap{font:700 11px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin:0 0 -6px}
+  .close h2{font-size:27px;line-height:1.32}
+  .close b{color:var(--brass);font-weight:400;font-style:italic}
+  .foot{margin-top:70px;border-top:1px solid var(--rule);padding-top:16px;font-size:12.5px;color:var(--faint);line-height:1.55}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="mast"><span class="nm">Hakeem Rashid</span><span class="rt">Operating layer · a working note</span></div>
+
+  <div class="kick">The bet</div>
+  <h1>The robot is a commodity. The <em>operating layer</em> is the company.</h1>
+  <p class="lede">A decade of autonomous delivery proves the robot was never the hard part. The category is gated on one number, robots per operator, near 1:3 today and needing 1:50 to 1:100 for the economics to work. Whoever operationalizes that lever wins. It is an operations problem, and it is the one nobody has solved.</p>
+
+  <hr class="rule">
+
+  <section>
+    <div class="kick">The one idea most decks miss</div>
+    <h2>The ratio is necessary. It is not sufficient. There is a floor.</h2>
+    <p>Widen the ratio and cost per delivery falls fast, then it stops. A non-labor floor, hub cost plus the direct per-delivery lines, takes over, and no ratio on earth gets past it. Sub-$2.50 is a hub-cost problem, not a ratio problem. Drive it:</p>
+
+    <div class="model">
+      <div class="cap">Cost per delivery · live model</div>
+      <div class="row">
+        <div>
+          <div class="ctrl"><label>Operator ratio <b>1:<span id="vRatio">3</span></b></label><input type="range" id="ratio" min="1" max="100" step="0.5" value="3"></div>
+          <div class="ctrl"><label>Hub cost / day <b>$<span id="vHub">800</span></b></label><input type="range" id="hub" min="200" max="1200" step="25" value="800"></div>
+          <div class="ctrl"><label>Orders per trip (batching) <b><span id="vBatch">2.5</span></b></label><input type="range" id="batch" min="1" max="4" step="0.1" value="2.5"></div>
+          <button class="btn" id="reset">Reset to baseline</button>
+        </div>
+        <div>
+          <div class="cpd"><span class="c">$</span><span id="cpd">12.51</span></div>
+          <div class="cpdlbl">per completed delivery</div>
+          <div class="track"><div class="fill" id="fill"></div><div class="floorline" id="floorline"><div class="floorlbl" id="floorlbl">floor $4.65</div></div></div>
+          <div class="chips">
+            <div class="chip" id="c5">$5.00 → <b id="b5">1:67.5</b></div>
+            <div class="chip" id="c25">$2.50 → <b id="b25">never</b></div>
+            <div class="chip" id="c1">$1.00 → <b id="b1">never</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="prov">Illustrative inputs; the ratio anchors trace to a single study. The model ranks the levers and finds break-even. It does not predict a real cost per delivery. Flagging my own soft numbers is the point, not a caveat.</p>
+  </section>
+
+  <hr class="rule">
+
+  <section>
+    <div class="kick">How it's built</div>
+
+    <div class="mv">
+      <div class="lbl">The system is the point</div>
+      <h3>That model is not a slide. It runs on a stack I wrote.</h3>
+      <p>A small, boring, correct system. Every takeover is one row in an event store. The operating metrics are SQL views over that table, so the math is auditable line by line. The anti-gaming rule is not a policy, it is enforced at the API boundary: no function returns the ratio without the two numbers that expose gaming it. A deterministic, seeded simulator writes to the same schema, so the dashboard runs on simulated days now and real ones later with nothing above it changing.</p>
+      <div class="codecap">schema.sql</div>
+      <pre class="code"><span class="k">create table</span> takeover_events (
+  id         text <span class="k">primary key</span>,
+  ts         text <span class="k">not null</span>,
+  unit_id    text <span class="k">not null references</span> units(id),
+  class      text <span class="k">not null check</span> (class <span class="k">in</span> (
+               <span class="s">'crossing'</span>,<span class="s">'obstacle'</span>,<span class="s">'pedestrian'</span>,<span class="s">'handoff'</span>,
+               <span class="s">'connectivity'</span>,<span class="s">'vehicle_fault'</span>,<span class="s">'weather'</span>)),
+  mode       text <span class="k">not null check</span> (mode <span class="k">in</span> (<span class="s">'assist'</span>,<span class="s">'drive'</span>,<span class="s">'neither'</span>)),
+  duration_s real <span class="k">not null check</span> (duration_s &gt;= 0),
+  seat_id    text <span class="k">references</span> operator_seats(id)
+);
+<span class="c">-- a takeover with no cause cannot exist. the Pareto is trustworthy</span>
+<span class="c">-- because the database refuses to store an unclassified event.</span></pre>
+      <div class="stat">Python, SQLite, ten tests green, <span>in version control</span></div>
+    </div>
+
+    <div class="mv">
+      <div class="lbl">The hardware I actually care about</div>
+      <h3>The safety chain lives in silicon, not slides.</h3>
+      <p>A used electric cart and a drive-by-wire kit put a unit on the road for the price of a used car, and a human drives it remotely at first so it earns before it is autonomous. The engineering that matters most is the fail-safe. An independent microcontroller sits between the computer and the actuators. The computer requests, the microcontroller permits. Control goes stale past a few hundred milliseconds and it brakes. The traction contactor is normally open, so losing power is a stop, not a runaway. Teleop rides a low-latency control channel with sequence numbers and a speed governor that tightens as measured latency rises. That is safety-critical embedded work, and it is where the care belongs.</p>
+      <p>One interface sits between the operating layer and the vehicle. The simulator implements it today, a real cart implements it tomorrow, and nothing above the interface changes when the cart arrives. The vehicle is a peripheral. That is the architecture, and it is why one cart becomes a hundred without a rewrite.</p>
+      <div class="stat"><span>$10–16K</span> for the first instrumented unit, parts list in hand</div>
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <section>
+    <div class="kick">The other half, which I have lived</div>
+
+    <div class="mv">
+      <h3>Win the doorstep. It is where the category actually breaks.</h3>
+      <p>The software is only half of it. Everyone fixates on the robot, and the robot is not the hard part. Take the driver away and nobody knocks. The delivery only completes when the right customer reaches the curb at the right second and opens the right compartment. That is customer orchestration, and it is the problem I have run at national scale. A few of the pieces:</p>
+      <ul>
+        <li>Chain of custody from stage to compartment to hand, so the order placed is provably the order behind the door that opens.</li>
+        <li>The pin lands on the wrong side of the building. The customer is in the shower. The prompt fired two minutes early. Each one is measurable and solvable, and I have solved versions of all of them.</li>
+        <li>Meet-rate is the number. Lift it and on-time delivery rises while the robot's idle time falls, so it moves to the next drop. You find the sweet spot by A/B testing the prompt, the timing, and how long the robot holds, not by guessing.</li>
+        <li>What happens when they do not come out: re-attempt, locker, or return, each with a cost you can measure and design against.</li>
+        <li>Thermal earned by data. Instrument on-time-and-hot by food class, and pay for active heating and cooling only where the experience needs it. Passive plus speed wins more often than the spec sheet claims.</li>
+      </ul>
+      <div class="stat">Build it and run it. That is the <span>whole point</span></div>
+    </div>
+  </section>
+
+  <hr class="rule">
+
+  <section class="close">
+    <div class="kick">Why I wrote this</div>
+    <h2>I am not in the running, and that is alright. I couldn't stop thinking about this after we talked, so I wrote it down and wanted you to have it. <b>No agenda, just the ideas</b> and what I would have gone after. I hope our paths cross again, and if you ever come across something where this kind of thinking would help, I would be glad you thought of me. Thank you for a conversation I enjoyed more than any I can remember.</h2>
+  </section>
+
+  <div class="foot">A working note on the operating layer for autonomous delivery. Built from public research and my own operating experience. Dollar figures are illustrative placeholders that rank levers and locate break-even; they do not predict a real cost per delivery. Hakeem Rashid.</div>
+
+</div>
+<script>
+(function(){
+  var F={op:28,hrs:12,trips:6,kit:9,fleet:20,failed:0.05,rescueR:0.02,rescueC:25,conn:0.30,energy:0.10,ins:0.25};
+  var el=function(id){return document.getElementById(id);};
+  var ratio=el('ratio'),hub=el('hub'),batch=el('batch');
+  function cpd(r,hubDay,b){var a=F.trips*b;var labor=F.op*F.hrs/(r*a);var hubL=hubDay/(F.fleet*a);var kit=F.kit/a;var field=F.rescueR*F.rescueC;var direct=F.conn+F.energy+F.ins;var sub=labor+hubL+kit+field+direct;return {total:sub/(1-F.failed),floor:(hubL+kit+field+direct)/(1-F.failed)};}
+  function be(t,h,b){for(var r=1;r<=100;r+=0.5){if(cpd(r,h,b).total<=t)return '1:'+(r%1===0?r:r.toFixed(1));}return 'never';}
+  function chip(n,v){n.classList.remove('ok','no');n.classList.add(v==='never'?'no':'ok');}
+  function render(){
+    var r=parseFloat(ratio.value),h=parseFloat(hub.value),b=parseFloat(batch.value);
+    el('vRatio').textContent=(r%1===0?r:r.toFixed(1));el('vHub').textContent=h;el('vBatch').textContent=b.toFixed(1);
+    var c=cpd(r,h,b);
+    el('cpd').textContent=c.total.toFixed(2);
+    el('floorlbl').textContent='floor $'+c.floor.toFixed(2);
+    el('fill').style.width=Math.min(100,c.total/20*100)+'%';
+    el('floorline').style.left=Math.min(100,c.floor/20*100)+'%';
+    var b5=be(5,h,b),b25=be(2.50,h,b),b1=be(1,h,b);
+    el('b5').textContent=b5;el('b25').textContent=b25;el('b1').textContent=b1;
+    chip(el('c5'),b5);chip(el('c25'),b25);chip(el('c1'),b1);
+  }
+  [ratio,hub,batch].forEach(function(s){s.addEventListener('input',render);});
+  el('reset').addEventListener('click',function(){ratio.value=3;hub.value=800;batch.value=2.5;render();});
+  render();
+})();
+</script>
+</body>
+</html>
